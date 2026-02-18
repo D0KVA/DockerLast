@@ -1,0 +1,134 @@
+name: Django check
+
+on:
+  push:
+    branches: [ master ]
+  # pull_request:
+
+env:
+  DJANGO_SETTINGS_MODULE: GaMPT.settings
+  USE_SQLITE: "1"
+
+jobs:
+  verify_project_build:
+    name: Verify project build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Create venv and install libs
+        run: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip install --upgrade pip
+          pip install -r requirements-ci.txt
+
+      - name: Check Django settings
+        run: |
+          source .venv/bin/activate
+          echo "Проверка настроек Django"
+          python3 manage.py check
+          echo "Настройки валидны"
+
+      - name: Check Django static files
+        run: |
+          source .venv/bin/activate
+          echo "Проверка статик-файлов Django"
+          python3 manage.py collectstatic --noinput --dry-run
+          echo "Статик-файлы валидны"
+
+  run_syntax_linter:
+    name: Run syntax linter
+    runs-on: ubuntu-latest
+    needs: verify_project_build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Create venv and install libs
+        run: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip install --upgrade pip
+          pip install -r requirements-ci.txt
+
+      - name: Run flake8
+        run: |
+          source .venv/bin/activate
+          echo "Проверка синтаксиса линтером"
+          flake8 . --output-file=flake8_report.txt
+          echo "Проверка завершена"
+
+      - name: Upload lint report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lint-report
+          path: flake8_report.txt
+
+  run_application_tests:
+    name: Run application tests
+    runs-on: ubuntu-latest
+    needs: run_syntax_linter
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Create venv and install libs
+        run: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip install --upgrade pip
+          pip install -r requirements-ci.txt
+
+      - name: Migrate and run tests
+        run: |
+          source .venv/bin/activate
+          echo "Применение миграций и запуск тестов"
+          python3 manage.py migrate --noinput
+          python3 manage.py test shop api_shop --no-input
+          echo "Тесты пройдены"
+
+  ensure_migrations_up_to_date:
+    name: Ensure migrations up to date
+    runs-on: ubuntu-latest
+    needs: run_application_tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Create venv and install libs
+        run: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip install --upgrade pip
+          pip install -r requirements-ci.txt
+
+      - name: Check Django migrations
+        run: |
+          source .venv/bin/activate
+          echo "Проверка миграций Django"
+          python3 manage.py migrate --noinput
+          python3 manage.py makemigrations --check --dry-run
+          echo "Миграции валидны"

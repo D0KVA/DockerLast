@@ -1,0 +1,24 @@
+# Пример корректного config.toml для GitLab Runner
+# Файл обычно лежит в ./gitlab-runner/config.toml (относительно docker-compose)
+
+concurrent = 1
+check_interval = 0
+
+[session_server]
+  session_timeout = 1800
+
+[[runners]]
+  name = "solo run"
+  url = "http://gitlab"
+  token = "ВАШ_ТОКЕН_ИЗ_GITLAB"
+  executor = "shell"
+  [runners.cache]
+    MaxUploadedArchiveSize = 0
+
+[[runners]]
+  name = "z"
+  url = "http://gitlab"
+  token = "ВАШ_ВТОРОЙ_ТОКЕН"
+  executor = "shell"
+  [runners.cache]
+    MaxUploadedArchiveSize = 0

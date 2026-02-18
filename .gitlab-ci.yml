@@ -1,0 +1,47 @@
+stages:
+  - build
+  - lint
+  - test
+  - validate
+
+variables:
+  DJANGO_SETTINGS_MODULE: "GaMPT.settings"
+  USE_SQLITE: "1"
+
+.base: &base
+  before_script:
+    - export USE_SQLITE=1
+    - apt-get update -qq && apt-get install -y -qq gcc
+    - python3 -m venv .venv && . .venv/bin/activate
+    - pip install -r requirements-ci.txt
+
+verify_project_build:
+  <<: *base
+  stage: build
+  script:
+    - python3 manage.py check
+    - python3 manage.py collectstatic --noinput --dry-run
+
+run_syntax_linter:
+  <<: *base
+  stage: lint
+  script:
+    - flake8 . --output-file=flake8_report.txt
+  artifacts:
+    paths:
+      - flake8_report.txt
+    when: always
+
+run_application_tests:
+  <<: *base
+  stage: test
+  script:
+    - python3 manage.py migrate --noinput
+    - python3 manage.py test shop api_shop --no-input
+
+ensure_migrations_up_to_date:
+  <<: *base
+  stage: validate
+  script:
+    - python3 manage.py migrate --noinput
+    - python3 manage.py makemigrations --check --dry-run
